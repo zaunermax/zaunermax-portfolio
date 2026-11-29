@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SKIN } from './character-parts';
 import { collides, compileWorld, findPath, meetupAttendance, reachable } from './compile';
+import { TALK_RANGE } from '../scene/chatter';
 import { DEFAULT_CHATTER, defaultBrief, DEFAULT_SEED } from './default-world';
 import { assignZones, DOUBLE_ZONES, planFloor } from './floorplan';
 import { cellIndex, deskLayout, EVENT_AUDIENCE, RIGHT, runAssets, topHalf } from './furnish';
@@ -22,6 +23,7 @@ import {
 } from './schema';
 import type { CompiledWorld, Furniture } from './types';
 import { checkWorld } from './validate';
+import seedWorld from './seed-world.json';
 
 /** A random but valid brief, like a model might write. */
 function randomBrief(seed: number): Brief {
@@ -95,6 +97,32 @@ describe('compileWorld', () => {
 				expect(findPath(world, world.spawn, l.interact)).not.toBeNull();
 			}
 		}
+	});
+
+	it('keeps the spawn and Max’s visitor spot clear of people', () => {
+		for (const [label, make] of BRIEFS)
+			for (const seed of [DEFAULT_SEED, ...SEEDS.slice(0, 20)]) {
+				const world = compileWorld(make(seed), seed);
+				const clear = [world.spawn, world.landmark.max!.interact];
+				for (const a of world.npcs)
+					for (const c of clear)
+						expect(Math.floor(a.x) === c.x && Math.floor(a.y) === c.y, `${label} seed ${seed}: ${a.id}`).toBe(false);
+			}
+	});
+
+	it('lets the visitor overhear a talk about Max right where they arrive', () => {
+		const near = (world: CompiledWorld) =>
+			world.talks.some((t) => {
+				const a = world.npcs.find((n) => n.id === t.a)!;
+				const b = world.npcs.find((n) => n.id === t.b)!;
+				// Close enough that it starts while the visitor stands at the spawn (TALK_RANGE).
+				const from = (n: { x: number; y: number }) => Math.hypot(n.x - world.spawn.x - 0.5, n.y - world.spawn.y - 0.5);
+				return Math.min(from(a), from(b)) <= TALK_RANGE;
+			});
+		expect(near(compileWorld(defaultBrief, DEFAULT_SEED))).toBe(true);
+		expect(near(compileWorld(seedWorld.brief as Brief, seedWorld.seed))).toBe(true);
+		const random = SEEDS.slice(0, 20).filter((seed) => near(compileWorld(randomBrief(seed), seed)));
+		expect(random.length).toBeGreaterThanOrEqual(12);
 	});
 
 	it('every room is reachable', () => {
