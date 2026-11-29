@@ -195,7 +195,8 @@ export function createChatter(world: Pick<CompiledWorld, 'npcs' | 'talks'>, rand
 				};
 				// A talk nobody has heard yet first, else (after any unheard remark) one that ended
 				// long enough ago.
-				let index = talks.findIndex((_, i) => !told.has(i) && ready(i));
+				// (A talk the visitor walked out of starts over, but only so often.)
+				let index = talks.findIndex((_, i) => !told.has(i) && (plays.get(i) ?? 0) < PLAYS_MAX && ready(i));
 				if (index < 0 && !unheard())
 					index = talks.findIndex(
 						(_, i) => now - (told.get(i) ?? now) >= TALK_REPLAY_MS && (plays.get(i) ?? 0) < PLAYS_MAX && ready(i),
@@ -235,7 +236,7 @@ export function createChatter(world: Pick<CompiledWorld, 'npcs' | 'talks'>, rand
 			}
 			// A talk nobody has heard yet is close by (it waits for its people to come into view):
 			// nothing old gets said over it.
-			if (talks.some((_, i) => !told.has(i) && near(i) <= TALK_RANGE)) return null;
+			if (talks.some((_, i) => !told.has(i) && (plays.get(i) ?? 0) < PLAYS_MAX && near(i) <= TALK_RANGE)) return null;
 			// Nothing fresh nearby: now and then someone in reach chatters anyway, people first.
 			const roll = random();
 			if (roll >= IDLE_CHANCE) return null;

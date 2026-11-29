@@ -65,11 +65,13 @@ export function GossipWindow({
 		if (placedTurn.current === turn) return;
 		const reply = replyRef.current;
 		const box = threadRef.current;
-		if (reply && box && reply.offsetHeight > box.clientHeight - 24) {
+		// Closed (kept mounted, nothing measures): wait until it opens again.
+		if (!open || !box || box.clientHeight === 0) return;
+		if (reply && reply.offsetHeight > box.clientHeight - 24) {
 			reply.scrollIntoView({ block: 'start' });
 			placedTurn.current = turn;
 		} else endRef.current?.scrollIntoView({ block: 'nearest' });
-	}, [turn, chat.lines.length, chat.streaming]);
+	}, [open, turn, chat.lines.length, chat.streaming]);
 
 	// Unfolded ideas come into view (they open below the conversation).
 	useEffect(() => {

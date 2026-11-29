@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SKIN } from './character-parts';
 import { collides, compileWorld, findPath, meetupAttendance, reachable } from './compile';
+import { TALK_RANGE } from '../scene/chatter';
 import { DEFAULT_CHATTER, defaultBrief, DEFAULT_SEED } from './default-world';
 import { assignZones, DOUBLE_ZONES, planFloor } from './floorplan';
 import { cellIndex, deskLayout, EVENT_AUDIENCE, RIGHT, runAssets, topHalf } from './furnish';
@@ -114,7 +115,9 @@ describe('compileWorld', () => {
 			world.talks.some((t) => {
 				const a = world.npcs.find((n) => n.id === t.a)!;
 				const b = world.npcs.find((n) => n.id === t.b)!;
-				return Math.hypot((a.x + b.x) / 2 - world.spawn.x - 0.5, (a.y + b.y) / 2 - world.spawn.y - 0.5) <= 4.2;
+				// Close enough that it starts while the visitor stands at the spawn (TALK_RANGE).
+				const from = (n: { x: number; y: number }) => Math.hypot(n.x - world.spawn.x - 0.5, n.y - world.spawn.y - 0.5);
+				return Math.min(from(a), from(b)) <= TALK_RANGE;
 			});
 		expect(near(compileWorld(defaultBrief, DEFAULT_SEED))).toBe(true);
 		expect(near(compileWorld(seedWorld.brief as Brief, seedWorld.seed))).toBe(true);

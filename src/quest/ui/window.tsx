@@ -67,10 +67,21 @@ export function AppWindow({
 	useEffect(() => {
 		const onFocus = (e: FocusEvent) => {
 			const t = e.target;
-			if (t instanceof HTMLElement && t !== document.body && !t.closest('[role="dialog"]')) opener.current = t;
+			// Not a sign in the label layer (hidden from assistive tech, and maybe from view by then).
+			if (t instanceof HTMLElement && t !== document.body && t.tabIndex >= 0 && !t.closest('[role="dialog"], [aria-hidden="true"]'))
+				opener.current = t;
+		};
+		// A press on something that is no opener (the office itself, a sign) leaves the old one behind.
+		const onDown = (e: PointerEvent) => {
+			const f = e.target instanceof Element ? e.target.closest<HTMLElement>('button, a, input, textarea, select, [tabindex]') : null;
+			if (!f || f.tabIndex < 0 || f.closest('[aria-hidden="true"]')) opener.current = null;
 		};
 		document.addEventListener('focusin', onFocus);
-		return () => document.removeEventListener('focusin', onFocus);
+		document.addEventListener('pointerdown', onDown);
+		return () => {
+			document.removeEventListener('focusin', onFocus);
+			document.removeEventListener('pointerdown', onDown);
+		};
 	}, []);
 	// Closing hands focus back to whatever opened the window, however it was opened (a
 	// kept-mounted window must not keep it either: its input would swallow the dock hotkeys and
@@ -93,6 +104,8 @@ export function AppWindow({
 			const at = document.activeElement;
 			const lost = !at || at === document.body || !!popup.current?.contains(at);
 			if (lost && to.isConnected) to.focus({ preventScroll: true });
+			// The opener is gone or hidden: focus must still leave the closed window.
+			if (popup.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [open]);
@@ -104,7 +117,7 @@ export function AppWindow({
 		const first = stops[0];
 		const last = stops[stops.length - 1];
 		const at = document.activeElement;
-		if (e.shiftKey ? at === first || !popup.current.contains(at) : at === last) {
+		if (e.shiftKey ? at === first || at === popup.current || !popup.current.contains(at) : at === last) {
 			e.preventDefault();
 			(e.shiftKey ? last : first).focus();
 		}

@@ -90,6 +90,8 @@
 	cursor: pointer;
 	appearance: none;
 	-webkit-tap-highlight-color: transparent;
+	/* A pinch that starts on a sign zooms the office, not the page. */
+	touch-action: none;
 }
 
 .anchor[data-shown] > .plate[data-action] {
@@ -249,18 +251,6 @@
 	.plate[data-tone='critter'] {
 		font-size: 12px;
 	}
-
-	.bubble {
-		max-width: min(240px, 64vw);
-	}
-
-	.bubble[data-kind='about-max'] {
-		font-size: 14.5px;
-	}
-
-	.bubble[data-kind='own'] {
-		font-size: 13.5px;
-	}
 }
 
 .bubble {
@@ -319,6 +309,22 @@
 
 .bubble[data-kind='ambient']::after {
 	display: none;
+}
+
+/* Phones: bubbles a little narrower and smaller (after the rules above, so they win). */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+	.bubble,
+	.bubble[data-kind='about-max'] {
+		max-width: min(240px, 64vw);
+	}
+
+	.bubble[data-kind='about-max'] {
+		font-size: 14.5px;
+	}
+
+	.bubble[data-kind='own'] {
+		font-size: 13.5px;
+	}
 }
 
 /* The setup of a talk, kept in view on top of its punchline while that is read: same paper

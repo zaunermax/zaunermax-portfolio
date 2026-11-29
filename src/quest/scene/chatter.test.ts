@@ -184,6 +184,13 @@ describe('createChatter', () => {
 		expect(firsts).toHaveLength(2);
 	});
 
+	it('starts a talk the visitor keeps walking out of only so often', () => {
+		const chatter = createChatter({ npcs, talks }, never);
+		// In range for the first line, gone before the reply, back again, over and over.
+		const said = run(chatter, 0, 120_000, (t) => (t % 20_000 < 2_000 ? scene(2, 4) : scene(15, 15)));
+		expect(said.filter((l) => l.text === 'One.')).toHaveLength(2);
+	});
+
 	it('says nothing old while a talk nobody has heard yet waits nearby', () => {
 		// The talk's people are out of view; c could repeat their remark, but the fresh talk waits.
 		const near = [person('a', 2, 2), person('b', 3, 2), person('c', 2.5, 4, 'Max loves trains.')];

@@ -165,7 +165,7 @@ export function Labels({
 		let placed = new Map<string, Placement>();
 		const sizes = new WeakMap<HTMLElement, LabelBox & { text: string | null; dim: boolean }>();
 		/** Bubbles that have not found a spot yet, and how long their reading time has waited. */
-		const waiting = new WeakMap<HTMLElement, number>();
+		const waiting = new WeakMap<HTMLElement, { text: string; waited: number }>();
 		let last = performance.now();
 		/** What each anchor's style says now, so unchanged values are never written again. */
 		const written = new WeakMap<HTMLElement, { opacity: string; transform: string; fadeUntil: number }>();
@@ -256,7 +256,9 @@ export function Labels({
 				let size = sizes.get(plate);
 				// Measured where it really draws (offsetTop from the anchor point), again whenever a
 				// bubble's text changes in place.
-				if (!size || size.w === 0 || (bubble && (size.text !== plate.textContent || size.dim !== dim))) {
+				// The DOM's own dim flag: the speech store changes a moment before React commits it.
+				const drawnDim = plate.hasAttribute('data-dim');
+				if (!size || size.w === 0 || (bubble && (size.text !== plate.textContent || size.dim !== drawnDim))) {
 					const hint = tone === 'max' && !prompted ? plate.querySelector<HTMLElement>('[data-hint]') : null;
 					size = {
 						w: plate.offsetWidth,
@@ -266,7 +268,7 @@ export function Labels({
 						above: hint ? 2 - hint.offsetTop : 0,
 						below: tone === 'max' ? MAX_POINTER : bubble && kind !== 'ambient' && !dim ? TAIL : 0,
 						text: plate.textContent,
-						dim,
+						dim: drawnDim,
 					};
 					sizes.set(plate, size);
 				}
@@ -286,7 +288,9 @@ export function Labels({
 				const r = labelRect(x, y, dx, size);
 				let dy = 0;
 				if (dim) {
-					// The setup of a talk goes on top of its reply (declutter), wherever that is.
+					// The setup of a talk goes on top of its reply (declutter), wherever that is,
+					// and never floats on its own.
+					if (!reply) continue;
 				} else if (important || bubble) {
 					// Max's sign and bubbles move down below the top panels rather than vanish, but
 					// only so far: past that they would hang over something else. A bubble then
@@ -296,6 +300,8 @@ export function Labels({
 					else if (!bubble) continue;
 					r.t += dy;
 					r.b += dy;
+					// Still above the top: moving up or sideways cannot bring it back.
+					if (r.t < 6) continue;
 				} else if (r.t < 6 || hud.some((panel) => overlaps(r, panel))) continue;
 				if (tone === 'place') {
 					const edge = Math.min(r.l, w - r.r, r.t, h - y);
@@ -331,17 +337,20 @@ export function Labels({
 			}
 			placed = declutter(candidates, placed, now, 6, w, hud);
 			// A line that found no spot yet has not been read: its time waits (a few seconds at most).
-			const dt = now - last;
+			// (At most a frame's worth: after a pause the clock jumps.)
+			const dt = Math.min(100, now - last);
 			last = now;
 			for (const { key, node, opacity: wanted } of slots) {
 				if (!key.startsWith('bubble:')) continue;
 				const id = key.slice(7);
 				const s = speaking.get(id);
 				if (!s || s.until <= now || s.dim) continue;
-				const waited = waiting.get(node) ?? 0;
-				if (wanted > 0 && placed.get(key)?.shown) waiting.set(node, Infinity);
+				// Counted per line: a bubble may say its next line in place.
+				const prev = waiting.get(node);
+				const waited = prev?.text === s.text ? prev.waited : 0;
+				if (wanted > 0 && placed.get(key)?.shown) waiting.set(node, { text: s.text, waited: Infinity });
 				else if (waited < READ_WAIT_MAX) {
-					waiting.set(node, waited + dt);
+					waiting.set(node, { text: s.text, waited: waited + dt });
 					bus.holdSpeech(id, s.until + dt);
 				}
 			}

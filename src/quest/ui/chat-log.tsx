@@ -18,7 +18,8 @@ export type LogEntry = {
  * What counts as new on the phone's chat button: what people said about Max and Max's own
  * replies, not the build replay, the welcome or "Found …".
  */
-export const countsAsNew = (e: LogEntry) => e.kind === 'npc' || (e.kind === 'whisper' && e.direction === 'in');
+export const countsAsNew = (e: LogEntry) =>
+	(e.kind === 'npc' && !!e.ambient) || (e.kind === 'whisper' && e.direction === 'in');
 
 /** The chat log as a tiny external store: anything may push, the view subscribes. */
 export class ChatLog {
@@ -99,6 +100,13 @@ export function ChatLogView({
 	const [overflow, setOverflow] = useState(false);
 	/** The newest entry when the chat was last opened or closed; older ones may be dropped. */
 	const [seen, setSeen] = useState<string | null>(null);
+	// Whatever arrived while the chat was open has been seen, however it closes (the floor plan
+	// folds it on phones).
+	const [wasOpen, setWasOpen] = useState(open);
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (!open) setSeen(entries.at(-1)?.id ?? null);
+	}
 	const unread =
 		compact && !open
 			? entries.slice(entries.findIndex((e) => e.id === seen) + 1).filter(countsAsNew).length
@@ -106,11 +114,12 @@ export function ChatLogView({
 
 	useEffect(() => {
 		const el = body.current;
-		if (!el) return;
+		// Hidden: nothing measures; it catches up once shown again.
+		if (!el || hidden) return;
 		if (stick.current || !expanded) el.scrollTop = el.scrollHeight;
 		// A lone welcome that runs long is not "older lines": no fade over its first words.
 		setOverflow(entries.length > 1 && el.scrollHeight > el.clientHeight + 2);
-	}, [entries, open, expanded]);
+	}, [entries, open, expanded, hidden]);
 
 	return (
 		<section

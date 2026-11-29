@@ -842,6 +842,8 @@ function assignChatter(actors: Actor[], castCount: number, chatter: Chatter, see
 /** Where a welcome talk stands, in cells from the spawn: in view, not in the way. */
 const GREET_NEAR = 2;
 const GREET_FAR = 3.2;
+/** A talk starts when the visitor is this close to one of its people (TALK_RANGE in scene/chatter.ts). */
+const GREET_HEARD = 3.5;
 
 /**
  * The first thing a visitor should overhear is people talking about Max, right where they
@@ -860,7 +862,7 @@ function greeters(crowd: Crowd, castCount: number, spawn: Cell, keepClear: Cell)
 				b !== a &&
 				b.room === a.room &&
 				Math.hypot(a.x - b.x, a.y - b.y) <= TALK_REACH &&
-				from({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }) <= GREET_FAR + 1,
+				Math.min(from(a), from(b)) <= GREET_HEARD,
 		),
 	);
 	if (paired) return;
@@ -868,8 +870,11 @@ function greeters(crowd: Crowd, castCount: number, spawn: Cell, keepClear: Cell)
 	const movers = named.filter(free).sort((a, b) => Number(b.pose === 'chat') - Number(a.pose === 'chat'));
 	const a = movers[0];
 	if (!a) return;
+	// The nearest free person, someone from a vignette only as a last resort (the stand-up or
+	// the printer queue would lose a member).
+	const cost = (p: Actor) => Math.hypot(p.x - a.x, p.y - a.y) + (p.id.startsWith('vignette-') ? 1000 : 0);
 	const partners = people.filter((b) => b !== a && free(b));
-	const b = partners.sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
+	const b = partners.sort((p, q) => cost(p) - cost(q))[0];
 	if (!b) return;
 	// Two free cells side by side at the right distance.
 	const ok = (c: Cell) => {
